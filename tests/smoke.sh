@@ -37,7 +37,14 @@ dest="$CODEX_HOME/worktrees/123f/repo"
 git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor= -c attr.tree= -c core.attributesFile= worktree add --detach --no-checkout "$dest" "$oid"
 test -e "$dest/data"
 git -C "$dest" reset --hard --no-recurse-submodules "$oid"
-for dir in "$dest" "$root/t3" "$root/claude"; do
+export XDG_DATA_HOME="$root/data"
+oc="$XDG_DATA_HOME/opencode/worktree/$oid/demo"
+git worktree add --no-checkout -b opencode/demo "$oc"
+test -e "$oc/data"
+git -C "$oc" reset --hard
+git worktree add --no-checkout -b opencode/other "$root/unrelated"
+test ! -e "$root/unrelated/data"
+for dir in "$oc" "$dest" "$root/t3" "$root/claude"; do
   test "$(cat "$dir/tracked")" = committed
   test ! -e "$dir/secret"
   test -z "$(git -C "$dir" status --porcelain)"
@@ -53,7 +60,7 @@ python3 - "$root/stats" <<'PY'
 import json,sys
 stats=list(map(json.loads,open(sys.argv[1])))
 print(stats)
-assert len(stats)==4
+assert len(stats)==5
 if sys.platform=='darwin':
     assert all(s['clone_backend']=='apfs' and s['cloned']>0 and not s['fell_back'] for s in stats)
 PY

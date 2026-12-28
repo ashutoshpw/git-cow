@@ -43,13 +43,18 @@ Linux smoke tests used real CLI worktree creation with git-sprout 0.1.8. Each re
 |---|---|
 | Codex CLI 0.172.0-alpha.2 | `codex --worktree` registers a detached checkout before resetting it. See the exception below. |
 | Claude Code 2.1.358 | `claude -w NAME` pins the source through Git environment variables. Redundant bindings to the current primary checkout are cleared for Sprout so its reset targets the new tree. Ambiguous bindings use Git. |
+| OpenCode 1.19.6 | Tested the built-in worktree API with `opencode serve --pure`. See the early checkout rules below. |
 | T3 Code 0.1.18 | The local server created a locked branch worktree. Its login shell needed the PATH export. T3's own checkout cache can bypass this route. |
 
 Only processes that find this executable on PATH are covered. Absolute Git paths, embedded Git, existing servers and GUI launch environments may bypass it. Check the stats file after creating a worktree. On macOS, start a fully quit desktop app's actual executable from the configured shell if Finder does not propagate PATH.
 
+### OpenCode exception
+
+OpenCode 1.19.6 creates an empty branch worktree and immediately runs `git reset --hard`. git-cow populates the directory early with hooks disabled only for the exact command `git worktree add --no-checkout -b opencode/NAME PATH` where PATH is `$XDG_DATA_HOME/opencode/worktree/<40 or 64 hex digits>/NAME` (default data directory `~/.local/share`). A manual command matching this pattern also receives a populated checkout. Set `GIT_COW_NO_OPENCODE_SEED=1` to preserve the empty checkout. Other layouts and plugins may use a different command.
+
 ### Codex exception
 
-The shim recognizes the exact `--detach --no-checkout PATH FULL_OID` form under `$CODEX_HOME/worktrees/<four hex digits>/<name>` (default `~/.codex`). It populates this worktree early with hooks disabled. Codex still runs its reset. This is a path and argument heuristic, so a manual command matching that pattern also gets a populated checkout. Set `GIT_COW_NO_CODEX_SEED=1` to preserve the empty checkout. All other explicit `--no-checkout` calls use Git.
+The shim recognizes the exact `--detach --no-checkout PATH FULL_OID` form under `$CODEX_HOME/worktrees/<four hex digits>/<name>` (default `~/.codex`). It populates this worktree early with hooks disabled. Codex still runs its reset. This is a path and argument heuristic, so a manual command matching that pattern also gets a populated checkout. Set `GIT_COW_NO_CODEX_SEED=1` to preserve the empty checkout. Outside these two patterns, explicit `--no-checkout` calls use Git.
 
 For this pattern only, an empty attributes file setting maps to /dev/null. An empty attr.tree override is omitted only if Git finds no underlying setting. Other configurations outside the recognized set retain stock behavior.
 
@@ -68,6 +73,6 @@ cargo test --locked
 bash tests/smoke.sh
 ```
 
-The integration suite uses a temporary HOME and a disposable repository. It checks staged and unstaged changes, paths with spaces, independent writes, detached and locked checkouts, empty checkouts, bypass, failures and uninstall. On macOS it requires positive APFS clone stats for all four optimized cases.
+The integration suite uses a temporary HOME and a disposable repository. It checks staged and unstaged changes, paths with spaces, independent writes, detached and locked checkouts, empty checkouts, bypass, failures and uninstall. On macOS it requires positive APFS clone stats for all five optimized cases.
 
 MIT licensed. git-sprout is a separate upstream executable.

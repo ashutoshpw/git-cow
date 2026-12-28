@@ -174,6 +174,34 @@ fn seed_args(real: &Path, args: &[OsString], i: usize) -> Option<Vec<OsString>> 
     Some(prefix)
 }
 
+fn opencode_seed(tail: &[OsString]) -> bool {
+    let [empty, flag, branch, dest] = tail else {
+        return false;
+    };
+    if empty != "--no-checkout" || flag != "-b" || env::var_os("GIT_COW_NO_OPENCODE_SEED").is_some()
+    {
+        return false;
+    }
+    let Some(data) = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")))
+    else {
+        return false;
+    };
+    let Ok(path) = Path::new(dest).strip_prefix(data.join("opencode/worktree")) else {
+        return false;
+    };
+    let mut parts = path.iter();
+    let (Some(project), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    matches!(project.len(), 40 | 64)
+        && project.as_encoded_bytes().iter().all(u8::is_ascii_hexdigit)
+        && name != ".."
+        && Path::new(branch) == Path::new("opencode").join(name)
+}
+
 fn run() -> io::Result<()> {
     let me = env::current_exe()?;
     let mut args = env::args_os();
@@ -248,7 +276,12 @@ fn run() -> io::Result<()> {
     if let Some(i) = worktree(&args).filter(|&i| {
         safe_context(&args[..i]) && sprout.is_some() && env::var_os("GIT_COW_DISABLE").is_none()
     }) {
-        if codex_seed(&args[i + 2..]) {
+        if i == 0 && opencode_seed(&args[2..]) {
+            args.splice(
+                ..3,
+                ["-c", "core.hooksPath=/dev/null", "sprout", "add"].map(OsString::from),
+            );
+        } else if codex_seed(&args[i + 2..]) {
             let Some(seeded) = seed_args(&real, &args, i) else {
                 return Err(cmd.args(&args).exec());
             };
