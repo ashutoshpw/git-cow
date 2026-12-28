@@ -1,0 +1,7 @@
+[package]
+name = "git-cow"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Route git worktree add through git-sprout on macOS and Linux"
+repository = "https://github.com/ashutoshpw/git-cow"
